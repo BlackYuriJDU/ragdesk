@@ -30,7 +30,7 @@ Everything is configurable: the language model, the embedding model, chunking, O
 Requires Python 3.10+.
 
 ```bash
-git clone https://github.com/<you>/ragdesk.git
+git clone https://github.com/abhimanyu-singh-rajawat/ragdesk.git
 cd ragdesk
 python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
