@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>StudyRAG</title>
+  <meta name="theme-color" content="#0f1115">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%236d5efc'/><path d='M9 10h14M9 16h10M9 22h7' stroke='white' stroke-width='2.6' stroke-linecap='round'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+</head>
+<body>
+<div class="app" id="app">
+  <!-- Sidebar: library -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8"/><path d="M9 10h14M9 16h10M9 22h7"/></svg></div>
+      <div><div class="brand-name">StudyRAG</div><div class="brand-sub">Chat with your notes</div></div>
+      <button class="icon-btn only-mobile" id="closeSidebar" aria-label="Close library">✕</button>
+    </div>
+
+    <button class="btn btn-ghost new-chat" id="newChat">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> New chat
+    </button>
+
+    <section class="upload-card">
+      <div class="section-title">Add documents</div>
+      <label class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" multiple
+               accept=".pdf,.docx,.pptx,.ppt,.txt,.md,.png,.jpg,.jpeg,.webp,.zip">
+        <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        <span><b>Drop files</b> or click to browse</span>
+        <small>PDF, Word, PowerPoint, images, text, or a .zip of folders</small>
+      </label>
+      <div class="row">
+        <input class="input" id="uploadCollection" list="collectionList" placeholder="Collection (e.g. Semester 5)">
+        <datalist id="collectionList"></datalist>
+      </div>
+      <div id="jobs"></div>
+    </section>
+
+    <section class="library">
+      <div class="section-title">Library <span class="count" id="docCount"></span></div>
+      <input class="input search" id="docSearch" placeholder="Filter documents…">
+      <div id="library" class="library-list"></div>
+    </section>
+
+    <div class="sidebar-foot">
+      <div class="status" id="statusBox"><span class="dot"></span><span id="statusText">Connecting…</span></div>
+      <button class="icon-btn" id="themeBtn" title="Toggle theme" aria-label="Toggle theme">◐</button>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim"></div>
+
+  <!-- Main: chat -->
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn only-mobile" id="openSidebar" aria-label="Open library">
+        <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <div class="scope">
+        <span class="muted">Search in</span>
+        <select id="scope" class="select"><option value="All">All collections</option></select>
+      </div>
+      <div class="model-pill" id="modelPill" title="Language model"><span class="dot"></span><span id="modelName">—</span></div>
+    </header>
+
+    <div class="messages" id="messages">
+      <div class="empty" id="empty">
+        <div class="empty-icon"><svg viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v11H6.5A2.5 2.5 0 0 0 4 18.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-6"/></svg></div>
+        <h1>Ask anything from your notes</h1>
+        <p>Answers are written only from your documents and cite the exact file and page.</p>
+        <div class="suggestions" id="suggestions">
+          <button>Explain normalization with 1NF, 2NF and 3NF</button>
+          <button>What is a perceptron?</button>
+          <button>Compare TCP and UDP in a table</button>
+          <button>Summarise the key points of unit 1</button>
+        </div>
+      </div>
+    </div>
+
+    <form class="composer" id="composer">
+      <div class="attachment hidden" id="attachment">
+        <img id="attachPreview" alt="attached image">
+        <span>Image attached</span>
+        <button type="button" class="icon-btn" id="removeAttach" aria-label="Remove image">✕</button>
+      </div>
+      <div class="composer-box">
+        <button type="button" class="icon-btn" id="attachBtn" title="Attach an image of a question" aria-label="Attach image">
+          <svg viewBox="0 0 24 24"><path d="M21 12.5l-8.5 8.5a5 5 0 0 1-7-7l9-9a3.3 3.3 0 0 1 4.7 4.7l-9 9a1.7 1.7 0 0 1-2.4-2.4l8.3-8.3"/></svg>
+        </button>
+        <input type="file" id="imageInput" accept="image/*" hidden>
+        <textarea id="question" rows="1" placeholder="Ask a question, or paste / attach a photo of one…"></textarea>
+        <button type="submit" class="send" id="sendBtn" aria-label="Send">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+      <div class="composer-foot">
+        <div class="segmented" id="length" role="radiogroup" aria-label="Answer length">
+          <button type="button" data-v="short">Short</button>
+          <button type="button" data-v="medium" class="on">Medium</button>
+          <button type="button" data-v="long">Long</button>
+        </div>
+        <span class="hint">Enter to send · Shift+Enter for a new line</span>
+      </div>
+    </form>
+  </main>
+
+  <!-- Source viewer -->
+  <div class="drawer" id="sourceDrawer" aria-hidden="true">
+    <div class="drawer-head"><div id="sourceTitle"></div><button class="icon-btn" id="closeSource">✕</button></div>
+    <div class="drawer-meta" id="sourceMeta"></div>
+    <pre class="drawer-body" id="sourceBody"></pre>
+  </div>
+</div>
+
+<!-- Password gate (only when APP_PASSWORD is set) -->
+<div class="gate hidden" id="gate">
+  <form class="gate-card" id="gateForm">
+    <div class="logo"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8"/><path d="M9 10h14M9 16h10M9 22h7"/></svg></div>
+    <h2>StudyRAG</h2>
+    <p class="muted">Enter the app password</p>
+    <input class="input" type="password" id="gatePass" autocomplete="current-password">
+    <button class="btn btn-primary" type="submit">Unlock</button>
+    <div class="gate-err" id="gateErr"></div>
+  </form>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

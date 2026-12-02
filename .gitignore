@@ -1,0 +1,21 @@
+# secrets
+.env
+*.env
+!.env.example
+
+# your documents and the search index
+data/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# notebooks / editors / OS
+.ipynb_checkpoints/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
