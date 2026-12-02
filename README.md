@@ -25,27 +25,69 @@ Everything is configurable: the language model, the embedding model, chunking, O
         (Ollama · Kaggle vLLM · OpenAI · ...)
 ```
 
-## Quick start
+## Getting started (step by step)
 
-Requires Python 3.10+.
+No coding needed. Just follow these steps in order.
 
-```bash
-git clone https://github.com/abhimanyu-singh-rajawat/ragdesk.git
-cd ragdesk
-python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
+**Step 1: Install Python (one time only)**
+- Download Python from [python.org/downloads](https://www.python.org/downloads/) (version 3.10 or newer).
+- On Windows, tick the box **"Add Python to PATH"** on the first screen of the installer, then click *Install Now*.
+
+**Step 2: Download Ragdesk**
+- At the top of this page, click the green **Code** button, then **Download ZIP**.
+- Unzip it somewhere easy to find, like your Desktop.
+
+**Step 3: Open a terminal inside the folder**
+- **Windows:** open the unzipped `ragdesk` folder, click the address bar at the top, type `cmd` and press Enter.
+- **Mac:** right-click the folder and choose **New Terminal at Folder**.
+
+**Step 4: Install what Ragdesk needs (one time only)**
+
+Copy this line, paste it into the black window and press Enter. It takes a few minutes.
+```
 pip install -r requirements.txt
-cp .env.example .env                                   # Windows: copy .env.example .env
 ```
 
-Point `.env` at a language model (see [Choosing an LLM](#choosing-an-llm)), then:
+**Step 5: Create your settings file**
+- In the folder, find the file `.env.example`.
+- Make a copy of it and rename the copy to exactly `.env`.
+- Open `.env` with Notepad (or TextEdit on Mac). This is where you tell Ragdesk which AI to use. See **Step 6**.
 
-```bash
+**Step 6: Connect an AI model.** Pick one:
+- **Free, using Kaggle's computers (recommended if you're unsure):** follow [Using Kaggle's free GPUs](#using-kaggles-free-gpus) below. It gives you a few lines to paste into `.env`.
+- **Free, on your own computer:** install [Ollama](https://ollama.com), then run `ollama pull qwen3:8b` once. The default `.env` already points to it. This needs a fairly powerful computer.
+- **Paid service (fastest, easiest):** for example OpenAI. Put your key in `.env`:
+  ```
+  LLM_BASE_URL=https://api.openai.com/v1
+  LLM_API_KEY=your-key-here
+  LLM_MODEL=gpt-4o-mini
+  ```
+
+**Step 7: Start Ragdesk**
+
+Type this in the black window and press Enter:
+```
 python run.py
 ```
+The first start downloads a search model (about 2 GB), so give it a few minutes. When you see `Uvicorn running`, it's ready.
 
-Open **http://localhost:8000**, drop some documents into the sidebar, and ask away.
+**Step 8: Use it**
+- Open your web browser and go to **http://localhost:8000**.
+- Drag your documents onto the left side panel, wait for them to finish processing, then ask questions!
 
-The first start downloads the embedding model (`BAAI/bge-m3`, ~2.3 GB). The first image or scanned page downloads the OCR model (~100 MB).
+To start Ragdesk again another day, just repeat **Step 3** and **Step 7**.
+
+<details>
+<summary><b>For developers</b></summary>
+
+```bash
+git clone https://github.com/abhimanyu-singh-rajawat/ragdesk.git && cd ragdesk
+python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env                                   # then set the LLM_* values
+python run.py                                          # http://localhost:8000
+```
+</details>
 
 ## Choosing an LLM
 
@@ -68,74 +110,79 @@ No GPU? See [Using Kaggle's free GPUs](#using-kaggles-free-gpus) to run a 32B mo
 
 ## Using Kaggle's free GPUs
 
-You don't need a GPU of your own. [Kaggle](https://www.kaggle.com) gives every verified account free notebook GPUs, and this repo includes two ready-made notebooks:
+**What is this?** AI models need a powerful graphics card (GPU) to run well. [Kaggle](https://www.kaggle.com) is a free website, owned by Google, that lends you powerful GPUs for about **30 hours every week**. You can use them to run the AI for Ragdesk at no cost, even on a basic laptop.
 
-| Notebook | What it does | Needed when |
-|---|---|---|
-| [`kaggle_llm_server.ipynb`](notebooks/kaggle_llm_server.ipynb) | Runs `Qwen/Qwen3-32B-AWQ` with vLLM on 2× T4 and exposes it as an OpenAI-compatible API | You have no local LLM or paid API key |
-| [`kaggle_ingest.ipynb`](notebooks/kaggle_ingest.ipynb) | OCRs, chunks and embeds a large document collection on GPU | You have hundreds of documents or many scans (too slow on a CPU) |
+This repo has two ready-made Kaggle files ("notebooks") in the `notebooks` folder:
+- **`kaggle_llm_server.ipynb`**: runs the AI that writes the answers. **Most people only need this one.**
+- **`kaggle_ingest.ipynb`**: only needed if you have hundreds of documents. See [Part C](#part-c-optional-processing-lots-of-documents-on-kaggle).
 
-### What you need
+### Part A: Set up your Kaggle account (one time only)
 
-1. **A Kaggle account**: free; sign up at kaggle.com.
-2. **A verified phone number**: go to *Settings → Phone verification*. Kaggle won't enable GPUs or internet access in notebooks until your phone is verified.
-3. **GPU quota**: about **30 GPU-hours per week**, reset weekly. Your remaining hours show in the notebook's right-hand *Session options* panel. Stop sessions when you're done so you don't waste quota.
-4. *(Optional)* **The Kaggle CLI** for uploading large datasets from your PC: `pip install kaggle`, then create an API token under *Settings → API → Create New Token* and follow the instructions Kaggle shows. Keep that token private and never commit it.
+1. Go to [kaggle.com](https://www.kaggle.com) and click **Register**. Signing up with Google is easiest.
+2. Click your profile picture (top right) and go to **Settings**.
+3. Find **Phone Verification** and verify your phone number.
+   This step is required. Without it, Kaggle won't let you use GPUs or the internet in notebooks.
 
-### Importing a notebook
+### Part B: Start the free AI
 
-1. On Kaggle, click **Create → New Notebook**.
-2. Click **File → Import Notebook** and upload the `.ipynb` file from this repo's `notebooks/` folder.
-3. In the right-hand panel (**Session options**):
-   - **Accelerator** → **GPU T4 x2** (two 16 GB T4 GPUs). Don't pick *P100* or *TPU*; the notebooks are tuned for 2× T4.
-   - **Internet** → **On** (needed to download models and Python packages).
-   - **Persistence**: leave it off.
-
-### A. Running the LLM server
-
-1. Import `kaggle_llm_server.ipynb` with the settings above.
-2. Click **Run All**. Use the interactive session, not *Save Version*: a saved/batch run exits right away on purpose, so it doesn't use GPU hours with nobody connected.
-3. Wait 10–20 minutes while the notebook installs vLLM, downloads the model (~20 GB) and loads it across both GPUs. If the 32B model fails to start, it falls back to `Qwen2.5-14B-Instruct-AWQ`.
-4. The last cells print four lines:
+1. **Download the notebook file.** In this repo, open the `notebooks` folder, click `kaggle_llm_server.ipynb`, then click the **download** button (↓ arrow, top right of the file).
+2. **Open it on Kaggle.** On kaggle.com, click **+ Create** (top left), then **New Notebook**. In the new notebook, click **File**, then **Import Notebook**, and choose the file you just downloaded.
+3. **Turn on the GPU and internet.** On the right side, open **Session options** (if you don't see it, click the small arrow on the right edge):
+   - **Accelerator:** choose **GPU T4 x2**.
+   - **Internet:** switch it **On**.
+4. **Start it.** Click **Run All** at the top (the ▶▶ double-play button).
+   - Don't use "Save Version"; that won't work for this.
+5. **Wait about 10–20 minutes.** It's downloading and starting the AI. You'll see text scrolling by; that's normal.
+6. **Copy the result.** When it's done, the bottom of the page shows lines like these:
    ```
-   LLM_BASE_URL = https://<random-words>.trycloudflare.com/v1
-   LLM_API_KEY  = srag-...
+   LLM_BASE_URL = https://some-random-words.trycloudflare.com/v1
+   LLM_API_KEY  = srag-AbC123...
    LLM_MODEL    = ragdesk-llm
-   LLM_EXTRA_BODY = {"chat_template_kwargs": {"enable_thinking": false}}
    ```
-   Copy them into your `.env`, using `=` without spaces. Ragdesk re-reads `.env` on every question, so it doesn't need a restart. The model status pill in the app turns green.
-5. **Keep the Kaggle tab open.** Kaggle stops interactive sessions after about 40 minutes without activity in the tab (and after 12 hours at most). When that happens, click **Run All** again and paste the **new** URL and key; both change every session.
-
-How it works: vLLM serves the model on port 8000 inside the Kaggle machine with tensor parallelism across both T4s (`--tensor-parallel-size 2`, fp16, AWQ 4-bit weights). A free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/) gives it a public HTTPS URL. A random API key generated each session protects it.
-
-Notes:
-- Long answers take 1–2 minutes on T4s. Answers stream, so you see text right away and Cloudflare's 100-second request limit isn't hit.
-- **Choosing another model**: change `PRIMARY` in the notebook. Two T4s have 32 GB of VRAM in total and no bf16 support, so use **AWQ/GPTQ 4-bit models up to about 32B parameters**, in fp16. Larger models, or formats that need newer GPUs (FP8, some compressed-tensors MoE checkpoints), won't load.
-- Your documents never go to Kaggle in this mode. Only each question and its retrieved passages pass through the tunnel.
-
-### B. Bulk ingest on GPU
-
-Uploading through the app works fine for a few dozen files. For hundreds of PDFs or scanned pages, do the heavy work on Kaggle:
-
-1. **Package your documents.** Each top-level folder becomes a *collection* in Ragdesk, and the next folder level is kept as a sub-folder label:
+7. **Paste them into Ragdesk.** Open your `.env` file in Notepad and replace the matching lines. Write them **without spaces around `=`**, like this:
    ```
-   HR_Policies/Leave/annual-leave.pdf
-   HR_Policies/Payroll/...
-   Product_Manuals/...
+   LLM_BASE_URL=https://some-random-words.trycloudflare.com/v1
+   LLM_API_KEY=srag-AbC123...
+   LLM_MODEL=ragdesk-llm
+   LLM_EXTRA_BODY={"chat_template_kwargs": {"enable_thinking": false}}
    ```
-   Zip each top-level folder (`HR_Policies.zip`, ...).
-2. **Upload them as Kaggle Datasets.** Go to **Create → New Dataset**, drop in the zip(s) and keep the dataset **Private**. Or use the CLI: `kaggle datasets create -p <folder> --dir-mode zip`. One dataset per top-level folder is the most reliable for big collections.
-   > Kaggle can silently fail to create datasets whose file names contain `&`, `+` or non-ASCII characters (en dashes, accents). Rename those files first.
-3. **Import `kaggle_ingest.ipynb`**, choose **GPU T4 x2** and turn **Internet** on, then click **Add Input** and attach your dataset(s). The notebook finds everything under `/kaggle/input` and unzips it.
-4. **Run it.** Either use **Run All**, or **Save Version → Save & Run All** so it keeps running after you close the tab. Expect about 10–30 minutes per thousand pages, depending on how many pages need OCR. Pages with real text are read directly; scanned pages and photos go through EasyOCR on the GPU. Embeddings use `BAAI/bge-m3` in fp16.
-5. **Download the output.** From the notebook's **Output** tab (or `kaggle kernels output <user>/<notebook> -p out/`), copy `chunks.jsonl`, `embeddings.npy` and `meta.json` into Ragdesk's `data/index/` folder, then restart `python run.py`.
+   Save the file. In Ragdesk, the dot next to the model name at the top turns **green** when it's connected.
 
-Keep `CHUNK_WORDS`/`CHUNK_OVERLAP` and `EMBED_MODEL` in `.env` the same as in the notebook (350 / 50 / `BAAI/bge-m3` by default), so files you upload later through the app match the bulk index.
+**Good to know**
+- **Keep the Kaggle tab open** while you use Ragdesk. If you leave it alone for about 40 minutes, Kaggle switches it off to save resources.
+- **If it stops**, click **Run All** again, wait, and paste the **new** lines into `.env`. The address and key change every time.
+- **When you're done for the day**, click the **power button** (Stop session) in Kaggle so you don't use up your 30 free hours.
+- Answers can take a minute or two to finish, but you'll see the text appear as it's written.
+- Your documents stay on your computer. Only your question and the few relevant passages are sent to the AI.
+
+<details>
+<summary><b>Technical details</b> (for the curious)</summary>
+
+- The notebook runs `Qwen/Qwen3-32B-AWQ` with vLLM across both T4 GPUs (`--tensor-parallel-size 2`, fp16). If it fails to start, it falls back to `Qwen2.5-14B-Instruct-AWQ`.
+- A free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/) gives it a public HTTPS address, protected by a random API key generated each session.
+- To use another model, change `PRIMARY` in the notebook. Two T4s have 32 GB of VRAM and no bf16, so stick to 4-bit AWQ/GPTQ models of up to about 32B parameters.
+- A "Save Version" (batch) run exits immediately on purpose, so it doesn't use GPU hours with nobody connected.
+</details>
+
+### Part C (optional): processing lots of documents on Kaggle
+
+For a few dozen files, just drag them into Ragdesk. If you have **hundreds** of documents or many scanned pages, your computer could take hours. Kaggle's GPU does it much faster.
+
+1. **Organise your files into folders.** Each main folder becomes a group ("collection") in Ragdesk, for example `HR_Policies` and `Product_Manuals`. Right-click each main folder and **compress it to a .zip**.
+   - First rename any files that contain `&`, `+` or accented letters, or Kaggle may silently fail to upload them.
+2. **Upload them to Kaggle.** Click **+ Create** and then **New Dataset**, drag in your zip files, give it a name, keep it **Private**, and click **Create**.
+3. **Open the notebook.** Download `kaggle_ingest.ipynb` from this repo and import it the same way as in Part B, steps 1–2. Turn on **GPU T4 x2** and **Internet** as in step 3.
+4. **Attach your documents.** On the right side, click **+ Add Input**, find your dataset, and click **+** to add it.
+5. **Run it.** Click **Save Version**, then **Save & Run All**. This keeps running even if you close the tab. It takes roughly 10–30 minutes per thousand pages.
+6. **Download the results.** When it finishes, open the notebook's **Output** tab and download these 3 files: `chunks.jsonl`, `embeddings.npy` and `meta.json`.
+7. **Put them in Ragdesk.** Copy the 3 files into Ragdesk's `data/index` folder (create the folders if they don't exist), then restart Ragdesk (close the black window and run `python run.py` again).
+
+Your documents now show up in Ragdesk's library, ready to ask questions about.
 
 ## Adding documents
 
 - **In the app**: drag files or a `.zip` onto the sidebar and optionally name a collection. Processing runs in the background with a progress bar. Uploading a file with the same name replaces it.
-- **Hundreds of documents**: see [Bulk ingest on GPU](#b-bulk-ingest-on-gpu).
+- **Hundreds of documents**: see [Part C](#part-c-optional-processing-lots-of-documents-on-kaggle).
 
 Supported: `.pdf .docx .pptx .ppt .txt .md .png .jpg .jpeg .webp .bmp .zip` (plus code files). `.ppt` requires LibreOffice (`soffice`) on your PATH.
 
