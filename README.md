@@ -54,7 +54,7 @@ Ragdesk talks to any `/v1/chat/completions` endpoint. Set these in `.env`:
 | Option | `LLM_BASE_URL` | `LLM_MODEL` | Notes |
 |---|---|---|---|
 | **Ollama** (local, free) | `http://localhost:11434/v1` | `qwen3:8b`, `llama3.1:8b`, ... | Needs a decent GPU or Apple Silicon for good speed. |
-| **Kaggle** (free GPUs) | URL printed by the notebook | `ragdesk-llm` | Runs Qwen3-32B on 2× T4. See below. |
+| **Kaggle** (free GPUs) | URL printed by the notebook | `ragdesk-llm` | Runs Qwen3-32B on 2× T4. See [Using Kaggle's free GPUs](#using-kaggles-free-gpus). |
 | **OpenAI** | `https://api.openai.com/v1` | `gpt-4o-mini` | Set `LLM_API_KEY`. Supports `LLM_VISION=true`. |
 | **OpenRouter / Groq / Together** | their base URL | any listed model | Set `LLM_API_KEY`. |
 
@@ -64,21 +64,78 @@ For Qwen3 models on Ollama or vLLM, add the line below to skip the slow "thinkin
 LLM_EXTRA_BODY={"chat_template_kwargs": {"enable_thinking": false}}
 ```
 
-### Free 32B model on Kaggle
+No GPU? See [Using Kaggle's free GPUs](#using-kaggles-free-gpus) to run a 32B model for free.
 
-[`notebooks/kaggle_llm_server.ipynb`](notebooks/kaggle_llm_server.ipynb) serves `Qwen/Qwen3-32B-AWQ` with vLLM on Kaggle's free 2× T4 GPUs and exposes it through a Cloudflare tunnel, protected by a random API key.
+## Using Kaggle's free GPUs
 
-1. Import the notebook on Kaggle. Set **Accelerator: GPU T4 x2** and turn **Internet** on.
-2. Click **Run All**. Loading takes 10–20 minutes. The notebook then prints `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` and `LLM_EXTRA_BODY`.
-3. Paste those into `.env`. Ragdesk re-reads them on every question, so it doesn't need a restart.
+You don't need a GPU of your own. [Kaggle](https://www.kaggle.com) gives every verified account free notebook GPUs, and this repo includes two ready-made notebooks:
 
-Limitations: Kaggle gives about 30 GPU-hours a week, interactive sessions stop after about 40 minutes of inactivity, and each session has a new URL and key. Long answers take 1–2 minutes on T4s. Answers stream, so you see text right away and Cloudflare's 100-second limit isn't hit.
+| Notebook | What it does | Needed when |
+|---|---|---|
+| [`kaggle_llm_server.ipynb`](notebooks/kaggle_llm_server.ipynb) | Runs `Qwen/Qwen3-32B-AWQ` with vLLM on 2× T4 and exposes it as an OpenAI-compatible API | You have no local LLM or paid API key |
+| [`kaggle_ingest.ipynb`](notebooks/kaggle_ingest.ipynb) | OCRs, chunks and embeds a large document collection on GPU | You have hundreds of documents or many scans (too slow on a CPU) |
+
+### What you need
+
+1. **A Kaggle account**: free; sign up at kaggle.com.
+2. **A verified phone number**: go to *Settings → Phone verification*. Kaggle won't enable GPUs or internet access in notebooks until your phone is verified.
+3. **GPU quota**: about **30 GPU-hours per week**, reset weekly. Your remaining hours show in the notebook's right-hand *Session options* panel. Stop sessions when you're done so you don't waste quota.
+4. *(Optional)* **The Kaggle CLI** for uploading large datasets from your PC: `pip install kaggle`, then create an API token under *Settings → API → Create New Token* and follow the instructions Kaggle shows. Keep that token private and never commit it.
+
+### Importing a notebook
+
+1. On Kaggle, click **Create → New Notebook**.
+2. Click **File → Import Notebook** and upload the `.ipynb` file from this repo's `notebooks/` folder.
+3. In the right-hand panel (**Session options**):
+   - **Accelerator** → **GPU T4 x2** (two 16 GB T4 GPUs). Don't pick *P100* or *TPU*; the notebooks are tuned for 2× T4.
+   - **Internet** → **On** (needed to download models and Python packages).
+   - **Persistence**: leave it off.
+
+### A. Running the LLM server
+
+1. Import `kaggle_llm_server.ipynb` with the settings above.
+2. Click **Run All**. Use the interactive session, not *Save Version*: a saved/batch run exits right away on purpose, so it doesn't use GPU hours with nobody connected.
+3. Wait 10–20 minutes while the notebook installs vLLM, downloads the model (~20 GB) and loads it across both GPUs. If the 32B model fails to start, it falls back to `Qwen2.5-14B-Instruct-AWQ`.
+4. The last cells print four lines:
+   ```
+   LLM_BASE_URL = https://<random-words>.trycloudflare.com/v1
+   LLM_API_KEY  = srag-...
+   LLM_MODEL    = ragdesk-llm
+   LLM_EXTRA_BODY = {"chat_template_kwargs": {"enable_thinking": false}}
+   ```
+   Copy them into your `.env`, using `=` without spaces. Ragdesk re-reads `.env` on every question, so it doesn't need a restart. The model status pill in the app turns green.
+5. **Keep the Kaggle tab open.** Kaggle stops interactive sessions after about 40 minutes without activity in the tab (and after 12 hours at most). When that happens, click **Run All** again and paste the **new** URL and key; both change every session.
+
+How it works: vLLM serves the model on port 8000 inside the Kaggle machine with tensor parallelism across both T4s (`--tensor-parallel-size 2`, fp16, AWQ 4-bit weights). A free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/) gives it a public HTTPS URL. A random API key generated each session protects it.
+
+Notes:
+- Long answers take 1–2 minutes on T4s. Answers stream, so you see text right away and Cloudflare's 100-second request limit isn't hit.
+- **Choosing another model**: change `PRIMARY` in the notebook. Two T4s have 32 GB of VRAM in total and no bf16 support, so use **AWQ/GPTQ 4-bit models up to about 32B parameters**, in fp16. Larger models, or formats that need newer GPUs (FP8, some compressed-tensors MoE checkpoints), won't load.
+- Your documents never go to Kaggle in this mode. Only each question and its retrieved passages pass through the tunnel.
+
+### B. Bulk ingest on GPU
+
+Uploading through the app works fine for a few dozen files. For hundreds of PDFs or scanned pages, do the heavy work on Kaggle:
+
+1. **Package your documents.** Each top-level folder becomes a *collection* in Ragdesk, and the next folder level is kept as a sub-folder label:
+   ```
+   HR_Policies/Leave/annual-leave.pdf
+   HR_Policies/Payroll/...
+   Product_Manuals/...
+   ```
+   Zip each top-level folder (`HR_Policies.zip`, ...).
+2. **Upload them as Kaggle Datasets.** Go to **Create → New Dataset**, drop in the zip(s) and keep the dataset **Private**. Or use the CLI: `kaggle datasets create -p <folder> --dir-mode zip`. One dataset per top-level folder is the most reliable for big collections.
+   > Kaggle can silently fail to create datasets whose file names contain `&`, `+` or non-ASCII characters (en dashes, accents). Rename those files first.
+3. **Import `kaggle_ingest.ipynb`**, choose **GPU T4 x2** and turn **Internet** on, then click **Add Input** and attach your dataset(s). The notebook finds everything under `/kaggle/input` and unzips it.
+4. **Run it.** Either use **Run All**, or **Save Version → Save & Run All** so it keeps running after you close the tab. Expect about 10–30 minutes per thousand pages, depending on how many pages need OCR. Pages with real text are read directly; scanned pages and photos go through EasyOCR on the GPU. Embeddings use `BAAI/bge-m3` in fp16.
+5. **Download the output.** From the notebook's **Output** tab (or `kaggle kernels output <user>/<notebook> -p out/`), copy `chunks.jsonl`, `embeddings.npy` and `meta.json` into Ragdesk's `data/index/` folder, then restart `python run.py`.
+
+Keep `CHUNK_WORDS`/`CHUNK_OVERLAP` and `EMBED_MODEL` in `.env` the same as in the notebook (350 / 50 / `BAAI/bge-m3` by default), so files you upload later through the app match the bulk index.
 
 ## Adding documents
 
 - **In the app**: drag files or a `.zip` onto the sidebar and optionally name a collection. Processing runs in the background with a progress bar. Uploading a file with the same name replaces it.
-- **Hundreds of documents**: use [`notebooks/kaggle_ingest.ipynb`](notebooks/kaggle_ingest.ipynb) to OCR and embed everything on Kaggle's GPU. Upload your folders as Kaggle datasets (each top-level folder becomes a collection), run the notebook, and copy `chunks.jsonl`, `embeddings.npy` and `meta.json` into `data/index/`.
-  > Kaggle can silently fail to create datasets whose file names contain `&`, `+` or non-ASCII characters. Rename those first.
+- **Hundreds of documents**: see [Bulk ingest on GPU](#b-bulk-ingest-on-gpu).
 
 Supported: `.pdf .docx .pptx .ppt .txt .md .png .jpg .jpeg .webp .bmp .zip` (plus code files). `.ppt` requires LibreOffice (`soffice`) on your PATH.
 
