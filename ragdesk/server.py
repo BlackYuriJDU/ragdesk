@@ -18,7 +18,7 @@ from .index import embed, index
 from .ingest import jobs, save_uploads, start_job
 from .llm import build_messages, ping, stream_chat
 
-app = FastAPI(title="StudyRAG", version=__version__)
+app = FastAPI(title="Ragdesk", version=__version__)
 WEB = ROOT / "web"
 MAX_UPLOAD_MB = 200
 
@@ -34,7 +34,7 @@ def status(_=Depends(auth)):
     ok, err = ping()
     return {"version": __version__,
             "llm": {"model": settings.llm_model, "online": ok, "error": err, "vision": settings.llm_vision},
-            "ocr": ocr_available(), "index": index.stats(), "password": bool(settings.app_password)}
+            "ocr": ocr_available(), "app": {"name": settings.app_name, "tagline": settings.app_tagline}, "index": index.stats(), "password": bool(settings.app_password)}
 
 
 @app.get("/api/auth")

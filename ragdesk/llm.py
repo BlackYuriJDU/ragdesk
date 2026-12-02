@@ -13,11 +13,12 @@ LENGTHS = {
 }
 
 SYSTEM = (
-    "You are a precise study assistant. Answer ONLY using the numbered notes provided. "
-    "Write a clear, exam-ready answer; use Markdown headings, bullet points and tables where they help. "
-    "Cite the notes you used inline as [1], [2] ... using ONLY the numbers 1 to {n} that appear before each note. "
-    "Never invent other reference numbers, even if the notes themselves contain bracketed numbers. "
-    "If the notes do not contain the answer, say so plainly and do not make things up."
+    "You are a precise assistant that answers questions from a private document collection. "
+    "Answer ONLY using the numbered sources provided. "
+    "Write a clear, well-organised answer; use Markdown headings, bullet points and tables where they help. "
+    "Cite the sources you used inline as [1], [2] ... using ONLY the numbers 1 to {n} that appear before each source. "
+    "Never invent other reference numbers, even if the sources themselves contain bracketed numbers. "
+    "If the sources do not contain the answer, say so plainly and do not make things up."
 )
 
 
@@ -25,12 +26,15 @@ def build_messages(question, hits, length="medium", history=None, image_data_url
     ctx = "\n\n".join(
         f"[{i + 1}] ({c['collection']}{' / ' + c['folder'] if c.get('folder') else ''} | {c['file'].split('/')[-1]}, p{c.get('page', 1)})\n{c['text']}"
         for i, (c, _) in enumerate(hits)
-    ) or "(no matching notes)"
-    user = f"Notes:\n{ctx}\n\n"
+    ) or "(no matching sources)"
+    user = f"Sources:\n{ctx}\n\n"
     if image_text:
         user += f"Text read from the attached image:\n{image_text}\n\n"
     user += f"Question: {question or 'Answer the question shown in the image.'}\n\n{LENGTHS.get(length, LENGTHS['medium'])}"
-    msgs = [{"role": "system", "content": SYSTEM.format(n=max(1, len(hits)))}]
+    system = SYSTEM.format(n=max(1, len(hits)))
+    if settings.system_prompt:
+        system += "\n\nAdditional instructions:\n" + settings.system_prompt
+    msgs = [{"role": "system", "content": system}]
     for turn in (history or [])[-4:]:
         if turn.get("role") in ("user", "assistant") and turn.get("content"):
             msgs.append({"role": turn["role"], "content": str(turn["content"])[:2000]})

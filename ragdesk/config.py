@@ -49,6 +49,10 @@ class Settings:
         self.host = os.getenv("HOST", "0.0.0.0")
         self.port = int(os.getenv("PORT", "8000"))
         self.app_password = os.getenv("APP_PASSWORD", "")      # optional shared password for the UI/API
+        # --- Branding / behaviour
+        self.app_name = os.getenv("APP_NAME", "Ragdesk")
+        self.app_tagline = os.getenv("APP_TAGLINE", "Chat with your documents")
+        self.system_prompt = os.getenv("SYSTEM_PROMPT", "")    # extra instructions: role, tone, language, format
         for d in (self.index_dir, self.docs_dir):
             d.mkdir(parents=True, exist_ok=True)
         return self

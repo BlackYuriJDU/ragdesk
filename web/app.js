@@ -1,4 +1,4 @@
-/* StudyRAG web UI — plain JS, no build step. */
+/* Ragdesk web UI — plain JS, no build step. */
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -42,6 +42,7 @@ async function refreshStatus() {
   try {
     const s = await (await api("/api/status")).json();
     const llm = s.llm;
+    if (s.app) { document.title = s.app.name; $(".brand-name").textContent = s.app.name; $(".brand-sub").textContent = s.app.tagline; }
     $("#modelName").textContent = llm.model + (llm.vision ? " · vision" : "");
     $("#modelPill").className = "model-pill " + (llm.online ? "ok" : "bad");
     $("#modelPill").title = llm.online ? "Language model online" : "Language model offline: " + (llm.error || "");
@@ -261,7 +262,7 @@ $("#composer").onsubmit = async (e) => {
             chip.title = `${s.collection}${s.folder ? " / " + s.folder : ""} — relevance ${s.score}`;
             chip.onclick = () => openSource(s); ui.srcs.appendChild(chip);
           }
-          if (!sources.length) ui.srcs.innerHTML = '<span class="muted" style="font-size:13px">No matching notes found.</span>';
+          if (!sources.length) ui.srcs.innerHTML = '<span class="muted" style="font-size:13px">No matching sources found.</span>';
         } else if (ev.type === "token") {
           text += ev.text; got = true;
           if (!pending) { pending = true; requestAnimationFrame(paint); }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>StudyRAG</title>
+  <title>Ragdesk</title>
   <meta name="theme-color" content="#0f1115">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%236d5efc'/><path d='M9 10h14M9 16h10M9 22h7' stroke='white' stroke-width='2.6' stroke-linecap='round'/></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,7 +18,7 @@
   <aside class="sidebar" id="sidebar">
     <div class="brand">
       <div class="logo"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8"/><path d="M9 10h14M9 16h10M9 22h7"/></svg></div>
-      <div><div class="brand-name">StudyRAG</div><div class="brand-sub">Chat with your notes</div></div>
+      <div><div class="brand-name">Ragdesk</div><div class="brand-sub">Chat with your documents</div></div>
       <button class="icon-btn only-mobile" id="closeSidebar" aria-label="Close library">✕</button>
     </div>
 
@@ -36,7 +36,7 @@
         <small>PDF, Word, PowerPoint, images, text, or a .zip of folders</small>
       </label>
       <div class="row">
-        <input class="input" id="uploadCollection" list="collectionList" placeholder="Collection (e.g. Semester 5)">
+        <input class="input" id="uploadCollection" list="collectionList" placeholder="Collection (e.g. Contracts 2025)">
         <datalist id="collectionList"></datalist>
       </div>
       <div id="jobs"></div>
@@ -71,7 +71,7 @@
     <div class="messages" id="messages">
       <div class="empty" id="empty">
         <div class="empty-icon"><svg viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v11H6.5A2.5 2.5 0 0 0 4 18.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-6"/></svg></div>
-        <h1>Ask anything from your notes</h1>
+        <h1>Ask anything about your documents</h1>
         <p>Answers are written only from your documents and cite the exact file and page.</p>
         <div class="suggestions" id="suggestions">
           <button>Explain normalization with 1NF, 2NF and 3NF</button>
@@ -121,7 +121,7 @@
 <div class="gate hidden" id="gate">
   <form class="gate-card" id="gateForm">
     <div class="logo"><svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8"/><path d="M9 10h14M9 16h10M9 22h7"/></svg></div>
-    <h2>StudyRAG</h2>
+    <h2>Ragdesk</h2>
     <p class="muted">Enter the app password</p>
     <input class="input" type="password" id="gatePass" autocomplete="current-password">
     <button class="btn btn-primary" type="submit">Unlock</button>
