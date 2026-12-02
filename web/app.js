@@ -8,8 +8,7 @@ const store = {
 };
 
 const ICON_DOC = '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
-const ICON_BOT = '<svg viewBox="0 0 24 24"><path d="M12 3l2.5 5.5L20 11l-5.5 2.5L12 19l-2.5-5.5L4 11l5.5-2.5z"/></svg>';
-const ICON_SEND = '<svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+const ICON_SEND = '<svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>';
 const ICON_STOP = '<svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>';
 
 const state = { history: [], length: "medium", image: null, busy: false, controller: null, openColls: new Set(JSON.parse(store.get("openColls", "[]"))) };
@@ -27,10 +26,13 @@ async function api(path, opts = {}) {
 /* ---------- theme */
 function applyTheme(t) { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
 applyTheme(store.get("theme", ""));
-$("#themeBtn").onclick = () => {
-  const dark = getComputedStyle(document.documentElement).colorScheme.includes("dark");
-  const t = dark ? "light" : "dark"; applyTheme(t); store.set("theme", t);
-};
+function markTheme() { const t = store.get("theme", ""); [...$("#themeSeg").children].forEach((b) => b.classList.toggle("on", b.dataset.t === t)); }
+$("#themeSeg").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; applyTheme(b.dataset.t); store.set("theme", b.dataset.t); markTheme(); };
+markTheme();
+
+/* ---------- suggestions */
+const SUGGESTIONS = ["Summarise the main ideas", "What are the key definitions?", "Compare the main approaches in a table", "What limitations are mentioned?"];
+$("#suggestions").innerHTML = SUGGESTIONS.map((s) => `<button type="button">${esc(s)}</button>`).join("");
 
 /* ---------- sidebar (mobile) */
 const app = $("#app");
@@ -42,12 +44,16 @@ async function refreshStatus() {
   try {
     const s = await (await api("/api/status")).json();
     const llm = s.llm;
-    if (s.app) { document.title = s.app.name; $(".brand-name").textContent = s.app.name; $(".brand-sub").textContent = s.app.tagline; }
+    if (s.app) {
+      document.title = s.app.name; $(".brand-name").textContent = s.app.name;
+      document.querySelectorAll(".mark").forEach((m) => (m.textContent = (s.app.name || "R").trim()[0].toUpperCase()));
+      if (s.app.tagline) $("#heroSub").textContent = s.app.tagline + " — answers come only from your documents, with a citation for every claim.";
+    }
     $("#modelName").textContent = llm.model + (llm.vision ? " · vision" : "");
     $("#modelPill").className = "model-pill " + (llm.online ? "ok" : "bad");
     $("#modelPill").title = llm.online ? "Language model online" : "Language model offline: " + (llm.error || "");
     $("#statusBox").className = "status " + (llm.online ? "ok" : "bad");
-    $("#statusText").textContent = `${s.index.documents} docs · ${s.index.chunks.toLocaleString()} chunks · LLM ${llm.online ? "online" : "offline"}`;
+    $("#statusText").textContent = `${s.index.documents} documents · ${s.index.chunks.toLocaleString()} passages`;
     state.ocr = s.ocr; state.vision = llm.vision;
   } catch (e) {
     $("#statusBox").className = "status bad"; $("#statusText").textContent = "Server unreachable";
@@ -180,7 +186,7 @@ $("#length").onclick = (e) => {
 $("#suggestions").onclick = (e) => { const b = e.target.closest("button"); if (b) { ta.value = b.textContent; autosize(); $("#composer").requestSubmit(); } };
 $("#newChat").onclick = () => {
   if (state.busy) state.controller?.abort();
-  state.history = []; $("#messages").innerHTML = ""; $("#messages").appendChild(emptyEl); ta.focus(); app.classList.remove("side-open");
+  state.history = []; $("#thread").innerHTML = ""; $("#thread").appendChild(emptyEl); ta.focus(); app.classList.remove("side-open");
 };
 const emptyEl = $("#empty");
 
@@ -201,7 +207,7 @@ function scrollDown(force) {
 }
 function openSource(s) {
   $("#sourceTitle").textContent = `[${s.n}] ${s.name}`;
-  $("#sourceMeta").innerHTML = `${esc(s.collection)}${s.folder ? " / " + esc(s.folder) : ""} · page ${s.page} · ${s.method === "ocr" ? "OCR text" : "document text"} · relevance ${s.score}`;
+  $("#sourceMeta").textContent = `${s.collection}${s.folder ? " / " + s.folder : ""} · page ${s.page}${s.method === "ocr" ? " · OCR" : ""} · match ${Math.round(s.score * 100)}%`;
   $("#sourceBody").textContent = s.text + (s.text.length >= 700 ? "…" : "");
   $("#sourceDrawer").classList.add("open");
 }
@@ -212,13 +218,13 @@ function addUser(text, image) {
   const row = el("div", "msg user"), b = el("div", "bubble-user");
   if (image) { const i = el("img"); i.src = image; b.appendChild(i); }
   if (text) b.appendChild(document.createTextNode(text));
-  row.appendChild(b); $("#messages").appendChild(row); scrollDown(true);
+  row.appendChild(b); $("#thread").appendChild(row); scrollDown(true);
 }
 function addBot() {
-  const row = el("div", "msg bot", `<div class="avatar">${ICON_BOT}</div>`);
+  const row = el("div", "msg bot");
   const body = el("div", "bot-body");
   const note = el("div"), ans = el("div", "answer", '<div class="typing"><i></i><i></i><i></i></div>'), srcs = el("div", "sources"), acts = el("div", "actions hidden");
-  body.append(note, ans, srcs, acts); row.appendChild(body); $("#messages").appendChild(row); scrollDown(true);
+  body.append(note, ans, srcs, acts); row.appendChild(body); $("#thread").appendChild(row); scrollDown(true);
   return { note, ans, srcs, acts };
 }
 
@@ -293,6 +299,93 @@ function setBusy(b) {
   state.busy = b;
   const s = $("#sendBtn"); s.classList.toggle("stop", b); s.innerHTML = b ? ICON_STOP : ICON_SEND; s.setAttribute("aria-label", b ? "Stop" : "Send");
 }
+
+/* ---------- settings */
+const PRESETS = {
+  ollama: { LLM_BASE_URL: "http://localhost:11434/v1", LLM_MODEL: "qwen3:8b" },
+  kaggle: { LLM_BASE_URL: "https://<your-tunnel>.trycloudflare.com/v1", LLM_MODEL: "ragdesk-llm", LLM_EXTRA_BODY: '{"chat_template_kwargs": {"enable_thinking": false}}' },
+  openai: { LLM_BASE_URL: "https://api.openai.com/v1", LLM_MODEL: "gpt-4o-mini" },
+  openrouter: { LLM_BASE_URL: "https://openrouter.ai/api/v1", LLM_MODEL: "" },
+  groq: { LLM_BASE_URL: "https://api.groq.com/openai/v1", LLM_MODEL: "" },
+};
+const sf = $("#settingsForm");
+const field = (n) => sf.elements[n];
+function showTab(name) {
+  [...$("#tabs").children].forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
+  sf.querySelectorAll("[data-pane]").forEach((p) => (p.hidden = p.dataset.pane !== name));
+}
+$("#tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) showTab(b.dataset.tab); };
+const syncOutputs = () => { $("#tempOut").textContent = (+field("LLM_TEMPERATURE").value).toFixed(2); $("#topkOut").textContent = field("TOP_K").value; };
+field("LLM_TEMPERATURE").oninput = field("TOP_K").oninput = syncOutputs;
+
+async function openSettings(tab = "model") {
+  try {
+    const s = await (await api("/api/settings")).json();
+    for (const [k, v] of Object.entries(s)) {
+      const f = field(k); if (!f) continue;
+      if (f.type === "checkbox") f.checked = !!v; else f.value = v ?? "";
+    }
+    $("#keyState").textContent = s.has_api_key ? "· saved" : "";
+    syncOutputs(); markTheme();
+    $("#testResult").textContent = ""; $("#saveMsg").innerHTML = "Model and app settings are saved to <code>.env</code> on the server.";
+    showTab(tab); $("#settings").classList.remove("hidden");
+  } catch (e) { alert("Could not load settings: " + e.message); }
+}
+const closeSettings = () => $("#settings").classList.add("hidden");
+$("#openSettings").onclick = () => { app.classList.remove("side-open"); openSettings(); };
+$("#modelPill").onclick = () => openSettings("model");
+$("#closeSettings").onclick = $("#cancelSettings").onclick = closeSettings;
+$("#settings").onclick = (e) => { if (e.target.id === "settings") closeSettings(); };
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (!$("#settings").classList.contains("hidden")) closeSettings(); else $("#sourceDrawer").classList.remove("open");
+});
+$("#presets").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const p = PRESETS[b.dataset.p];
+  field("LLM_BASE_URL").value = p.LLM_BASE_URL; field("LLM_MODEL").value = p.LLM_MODEL;
+  field("LLM_EXTRA_BODY").value = p.LLM_EXTRA_BODY || "";
+  (b.dataset.p === "kaggle" ? field("LLM_BASE_URL") : field("LLM_MODEL")).focus();
+};
+function formValues() {
+  const out = {};
+  for (const f of sf.elements) {
+    if (!f.name) continue;
+    out[f.name] = f.type === "checkbox" ? f.checked : f.value;
+  }
+  return out;
+}
+async function saveSettings() {
+  const r = await api("/api/settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(formValues()) });
+  field("LLM_API_KEY").value = "";
+  const s = await r.json(); $("#keyState").textContent = s.has_api_key ? "· saved" : "";
+  return s;
+}
+$("#fetchModels").onclick = async () => {
+  const b = $("#fetchModels"); b.textContent = "Loading…";
+  try {
+    await saveSettings();
+    const d = await (await api("/api/models")).json();
+    $("#modelList").innerHTML = d.models.map((m) => `<option value="${esc(m)}">`).join("");
+    b.textContent = d.models.length ? `${d.models.length} found` : "None found";
+    if (d.models.length && !field("LLM_MODEL").value) field("LLM_MODEL").value = d.models[0];
+  } catch (e) { b.textContent = "Failed"; }
+  setTimeout(() => (b.textContent = "Fetch list"), 2500);
+};
+$("#testConn").onclick = async () => {
+  const out = $("#testResult"); out.className = "muted"; out.textContent = "Testing…";
+  try {
+    await saveSettings();
+    const s = await (await api("/api/status")).json();
+    out.className = s.llm.online ? "ok-text" : "bad-text";
+    out.textContent = s.llm.online ? "Connected" : "Not reachable: " + (s.llm.error || "unknown error");
+  } catch (e) { out.className = "bad-text"; out.textContent = e.message; }
+};
+sf.onsubmit = async (e) => {
+  e.preventDefault();
+  try { await saveSettings(); closeSettings(); refreshStatus(); }
+  catch (err) { $("#saveMsg").innerHTML = `<span class="bad-text">${esc(err.message)}</span>`; }
+};
 
 /* ---------- password gate */
 function showGate() { $("#gate").classList.remove("hidden"); $("#gatePass").focus(); }

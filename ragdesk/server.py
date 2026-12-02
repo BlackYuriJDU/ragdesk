@@ -2,6 +2,7 @@
 import base64
 import io
 import json
+import os
 import secrets
 from pathlib import Path
 from typing import List, Optional
@@ -31,6 +32,7 @@ def auth(x_app_password: Optional[str] = Header(default=None)):
 # ---------------------------------------------------------------- status
 @app.get("/api/status")
 def status(_=Depends(auth)):
+    settings.reload()
     ok, err = ping()
     return {"version": __version__,
             "llm": {"model": settings.llm_model, "online": ok, "error": err, "vision": settings.llm_vision},
@@ -100,6 +102,7 @@ def _sse(obj):
 
 @app.post("/api/chat")
 def chat(req: ChatRequest, _=Depends(auth)):
+    settings.reload()
     def gen():
         image_text = ""
         if req.image:
@@ -131,6 +134,85 @@ def chat(req: ChatRequest, _=Depends(auth)):
 
     return StreamingResponse(gen(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+# ---------------------------------------------------------------- settings
+EDITABLE = {  # .env key -> type
+    "LLM_BASE_URL": str, "LLM_API_KEY": str, "LLM_MODEL": str, "LLM_VISION": bool,
+    "LLM_TEMPERATURE": float, "LLM_MAX_TOKENS": int, "LLM_EXTRA_BODY": str,
+    "TOP_K": int, "SYSTEM_PROMPT": str, "APP_NAME": str, "APP_TAGLINE": str,
+}
+
+
+def _current():
+    s = settings
+    return {"LLM_BASE_URL": s.llm_base_url, "LLM_API_KEY": "", "has_api_key": bool(s.llm_api_key),
+            "LLM_MODEL": s.llm_model, "LLM_VISION": s.llm_vision, "LLM_TEMPERATURE": s.llm_temperature,
+            "LLM_MAX_TOKENS": s.llm_max_tokens,
+            "LLM_EXTRA_BODY": json.dumps(s.llm_extra_body) if s.llm_extra_body else "",
+            "TOP_K": s.top_k, "SYSTEM_PROMPT": s.system_prompt, "APP_NAME": s.app_name, "APP_TAGLINE": s.app_tagline}
+
+
+@app.get("/api/settings")
+def get_settings(_=Depends(auth)):
+    settings.reload()
+    return _current()
+
+
+def _quote(v: str) -> str:
+    if v == "" or all(c.isalnum() or c in "-_./:@+" for c in v):
+        return v
+    return '"' + v.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
+
+
+@app.put("/api/settings")
+def put_settings(body: dict, _=Depends(auth)):
+    updates = {}
+    for k, v in body.items():
+        if k not in EDITABLE or v is None:
+            continue
+        if k == "LLM_API_KEY" and v == "":
+            continue                       # empty = keep the stored key
+        typ = EDITABLE[k]
+        try:
+            v = ("true" if v else "false") if typ is bool else str(typ(v)).strip()
+        except (TypeError, ValueError):
+            raise HTTPException(400, f"invalid value for {k}")
+        if k == "LLM_EXTRA_BODY" and v:
+            try:
+                json.loads(v)
+            except json.JSONDecodeError:
+                raise HTTPException(400, "Extra request body must be valid JSON")
+        updates[k] = v
+    if body.get("clear_api_key"):
+        updates["LLM_API_KEY"] = ""
+    env = ROOT / ".env"
+    lines = env.read_text(encoding="utf-8").splitlines() if env.exists() else []
+    seen = set()
+    for i, line in enumerate(lines):
+        key = line.split("=", 1)[0].strip()
+        if key in updates and not line.lstrip().startswith("#"):
+            lines[i] = f"{key}={_quote(updates[key])}"
+            seen.add(key)
+    lines += [f"{k}={_quote(v)}" for k, v in updates.items() if k not in seen]
+    env.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    for k, v in updates.items():
+        os.environ[k] = v
+    settings.reload()
+    return _current()
+
+
+@app.get("/api/models")
+def list_models(_=Depends(auth)):
+    """Models offered by the configured endpoint (for the settings dropdown)."""
+    import requests
+    headers = {"Authorization": f"Bearer {settings.llm_api_key}"} if settings.llm_api_key else {}
+    try:
+        r = requests.get(settings.llm_base_url + "/models", headers=headers, timeout=8)
+        r.raise_for_status()
+        return {"models": sorted(m["id"] for m in r.json().get("data", []))}
+    except Exception as e:
+        return {"models": [], "error": str(e)[:200]}
 
 
 # ---------------------------------------------------------------- web UI

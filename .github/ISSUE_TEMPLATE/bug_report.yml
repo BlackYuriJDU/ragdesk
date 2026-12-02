@@ -1,0 +1,34 @@
+name: Bug report
+description: Something isn't working
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Upload a PDF ...
+        2. Ask ...
+  - type: dropdown
+    id: llm
+    attributes:
+      label: Which AI model setup?
+      options: [Kaggle notebook, Ollama, OpenAI, OpenRouter / Groq / other API, Not sure]
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [Windows, macOS, Linux, Docker]
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error messages or logs
+      description: Paste anything from the terminal window. Remove API keys first!
+      render: text

@@ -1,4 +1,15 @@
-# Ragdesk
+<h1 align="center">Ragdesk</h1>
+
+<p align="center"><b>Chat with your own documents. Self-hosted, open source, works with any AI model.</b></p>
+
+<p align="center">
+  <a href="#getting-started-step-by-step">Get started</a> ·
+  <a href="#using-kaggles-free-gpus">Free GPU setup</a> ·
+  <a href="#run-with-docker">Docker</a> ·
+  <a href="https://github.com/abhimanyu-singh-rajawat/ragdesk/discussions">Discussions</a>
+</p>
+
+<p align="center"><img src="docs/screenshot.png" alt="Ragdesk answering a question about research papers, with numbered citations and source chips" width="900"></p>
 
 **A self-hosted, open-source RAG platform for your own documents.** Point it at any document collection (company policies, research papers, manuals, contracts, course material, support docs) and get a chat interface that answers *only* from those documents, with every claim linked to the exact file and page.
 
@@ -9,7 +20,8 @@ Everything is configurable: the language model, the embedding model, chunking, O
 - **Cited answers**: numbered citations open the source passage, so you can check every answer.
 - **Image questions**: attach or paste a photo of a question; the text is read with OCR (or sent straight to a vision model).
 - **Answer length**: short, medium or detailed.
-- **Customizable**: rename the app and give the assistant a role, tone, language or output format with `APP_NAME` and `SYSTEM_PROMPT`.
+- **Settings in the app**: switch AI provider and model, test the connection, give the assistant a role, tone or language, and tune creativity and retrieval, all without touching files.
+- **Light and dark mode**, and it works on phones.
 - **Bring any LLM**: anything with an OpenAI-compatible API: Ollama on your laptop, a free GPU on Kaggle, OpenAI, OpenRouter, Groq and more.
 - **Private by default**: documents and the search index stay on your machine. Only the question and the retrieved passages are sent to the LLM you configure.
 
@@ -37,6 +49,8 @@ No coding needed. Just follow these steps in order.
 - At the top of this page, click the green **Code** button, then **Download ZIP**.
 - Unzip it somewhere easy to find, like your Desktop.
 
+> **On Windows?** Just double-click **`start.bat`** in the folder. It installs everything on the first run and opens Ragdesk in your browser, so you can skip Steps 3–5 and 7. Then connect an AI model in **Settings** (Step 6).
+
 **Step 3: Open a terminal inside the folder**
 - **Windows:** open the unzipped `ragdesk` folder, click the address bar at the top, type `cmd` and press Enter.
 - **Mac:** right-click the folder and choose **New Terminal at Folder**.
@@ -51,17 +65,14 @@ pip install -r requirements.txt
 **Step 5: Create your settings file**
 - In the folder, find the file `.env.example`.
 - Make a copy of it and rename the copy to exactly `.env`.
-- Open `.env` with Notepad (or TextEdit on Mac). This is where you tell Ragdesk which AI to use. See **Step 6**.
+- You can leave it as it is. Everything important can be changed later in the app's **Settings** screen.
 
-**Step 6: Connect an AI model.** Pick one:
-- **Free, using Kaggle's computers (recommended if you're unsure):** follow [Using Kaggle's free GPUs](#using-kaggles-free-gpus) below. It gives you a few lines to paste into `.env`.
+**Step 6: Connect an AI model.** Open Ragdesk, click **Settings** (bottom left), and pick one of these. There are one-click buttons for each:
+- **Free, using Kaggle's computers (recommended if you're unsure):** follow [Using Kaggle's free GPUs](#using-kaggles-free-gpus) below. It gives you an address and key to paste into Settings.
 - **Free, on your own computer:** install [Ollama](https://ollama.com), then run `ollama pull qwen3:8b` once. The default `.env` already points to it. This needs a fairly powerful computer.
-- **Paid service (fastest, easiest):** for example OpenAI. Put your key in `.env`:
-  ```
-  LLM_BASE_URL=https://api.openai.com/v1
-  LLM_API_KEY=your-key-here
-  LLM_MODEL=gpt-4o-mini
-  ```
+- **Paid service (fastest, easiest):** for example OpenAI. Click **OpenAI**, paste your API key, and click **Save**.
+
+Click **Test connection** to check it works. The dot next to the model name at the top turns green.
 
 **Step 7: Start Ragdesk**
 
@@ -75,7 +86,7 @@ The first start downloads a search model (about 2 GB), so give it a few minutes.
 - Open your web browser and go to **http://localhost:8000**.
 - Drag your documents onto the left side panel, wait for them to finish processing, then ask questions!
 
-To start Ragdesk again another day, just repeat **Step 3** and **Step 7**.
+To start Ragdesk again another day, double-click `start.bat` (Windows), or repeat **Step 3** and **Step 7**.
 
 <details>
 <summary><b>For developers</b></summary>
@@ -88,6 +99,22 @@ cp .env.example .env                                   # then set the LLM_* valu
 python run.py                                          # http://localhost:8000
 ```
 </details>
+
+## Run with Docker
+
+One command, no Python needed. Replace the three `LLM_` values with your model (see [Choosing an LLM](#choosing-an-llm)):
+
+```bash
+docker run -d --name ragdesk -p 8000:8000 -v ragdesk-data:/app/data \
+  -e LLM_BASE_URL=https://api.openai.com/v1 -e LLM_API_KEY=sk-... -e LLM_MODEL=gpt-4o-mini \
+  ghcr.io/abhimanyu-singh-rajawat/ragdesk:latest
+```
+
+Then open http://localhost:8000. Your documents and index are kept in the `ragdesk-data` volume.
+
+- **Using Ollama on the same computer?** Set `LLM_BASE_URL=http://host.docker.internal:11434/v1`.
+- Settings changed in the app last until the container is recreated. For permanent settings, pass them with `-e` or `--env-file .env`.
+- To build the image yourself: `docker build -t ragdesk .`
 
 ## Choosing an LLM
 
@@ -139,7 +166,9 @@ This repo has two ready-made Kaggle files ("notebooks") in the `notebooks` folde
    LLM_API_KEY  = srag-AbC123...
    LLM_MODEL    = ragdesk-llm
    ```
-7. **Paste them into Ragdesk.** Open your `.env` file in Notepad and replace the matching lines. Write them **without spaces around `=`**, like this:
+7. **Paste them into Ragdesk.** In Ragdesk, open **Settings**, click the **Kaggle** button, then paste the address into **API base URL** and the key into **API key**, and click **Save**.
+
+   Or, if you prefer editing files: open `.env` in Notepad and replace the matching lines, **without spaces around `=`**:
    ```
    LLM_BASE_URL=https://some-random-words.trycloudflare.com/v1
    LLM_API_KEY=srag-AbC123...
@@ -150,7 +179,7 @@ This repo has two ready-made Kaggle files ("notebooks") in the `notebooks` folde
 
 **Good to know**
 - **Keep the Kaggle tab open** while you use Ragdesk. If you leave it alone for about 40 minutes, Kaggle switches it off to save resources.
-- **If it stops**, click **Run All** again, wait, and paste the **new** lines into `.env`. The address and key change every time.
+- **If it stops**, click **Run All** again, wait, and paste the **new** address and key into Settings. They change every time.
 - **When you're done for the day**, click the **power button** (Stop session) in Kaggle so you don't use up your 30 free hours.
 - Answers can take a minute or two to finish, but you'll see the text appear as it's written.
 - Your documents stay on your computer. Only your question and the few relevant passages are sent to the AI.
@@ -222,6 +251,8 @@ The server listens on your network, so any device on the same Wi-Fi can open `ht
 ```
 ragdesk/
 ├── run.py                    # python run.py
+├── start.bat                 # Windows one-click starter
+├── Dockerfile
 ├── ragdesk/
 │   ├── config.py             # settings from .env
 │   ├── extract.py            # PDF/Office/image text extraction, OCR, chunking
@@ -243,6 +274,8 @@ ragdesk/
 | `GET` | `/api/documents` | Collections, documents and active jobs. |
 | `POST` | `/api/documents` | Multipart `files[]` plus `collection`. Returns a job. |
 | `GET` | `/api/jobs/{id}` | Progress of an upload job. |
+| `GET`/`PUT` | `/api/settings` | Read or update model, answer and branding settings (saved to `.env`). |
+| `GET` | `/api/models` | Models offered by the configured endpoint. |
 | `DELETE` | `/api/documents?file=...` | Remove a document from the index. |
 | `POST` | `/api/chat` | `{question, collection, length, history, image}`. Returns a server-sent event stream of `sources`, `image_text`, `token`, `done` and `error` events. |
 
